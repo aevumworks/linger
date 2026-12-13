@@ -221,7 +221,11 @@ export function useComposerDocumentPaste({
     event.preventDefault();
     const start = event.currentTarget.selectionStart ?? body.length;
     const end = event.currentTarget.selectionEnd ?? start;
-    const token = pasteToken(document, documentOptions);
+    // An earlier lookup may have assigned a different suffix than catalog order.
+    const token =
+      selectedDocumentsRef.current.find(
+        (item) => item.documentId === document.documentId,
+      )?.token ?? pasteToken(document, documentOptions);
     const before = body.slice(0, start);
     const after = body.slice(end);
     const prefix = before && !/\s$/.test(before) ? " " : "";

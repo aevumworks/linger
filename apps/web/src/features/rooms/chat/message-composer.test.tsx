@@ -1409,14 +1409,23 @@ describe("MessageComposer", () => {
     },
   );
 
-  it.each(["in order", "out of order", "denied", "same title", "removed"])(
+  const pasteScenarios = [
+    "in order",
+    "out of order",
+    "denied",
+    "same title",
+    "removed",
+    "same title again",
+  ];
+  it.each(pasteScenarios)(
     "keeps pasted Document references independent (%s)",
     async (scenario) => {
       const onSend = vi.fn();
       const onDraftStateChange = vi.fn();
+      const sameTitle = scenario.startsWith("same title");
       const brief = {
         documentId: scenario === "same title" ? "doc-z" : "doc-a",
-        name: scenario === "same title" ? "Notes" : "Brief",
+        name: sameTitle ? "Notes" : "Brief",
         updatedAt: "",
       };
       const notes = { documentId: "doc-b", name: "Notes", updatedAt: "" };
@@ -1441,7 +1450,7 @@ describe("MessageComposer", () => {
       const editor = screen.getByLabelText<HTMLTextAreaElement>("Message Room");
       const url = (id: string) =>
         `${window.location.origin}/t/tenant-1/documents/${id}`;
-      for (const { documentId } of [brief, notes]) {
+      function pasteLink(documentId: string) {
         fireEvent.paste(editor, {
           clipboardData: {
             getData: (type: string) =>
@@ -1449,6 +1458,8 @@ describe("MessageComposer", () => {
           },
         });
       }
+      pasteLink(brief.documentId);
+      pasteLink(notes.documentId);
       const draft =
         scenario === "removed"
           ? editor.value.replace("@Document ", "")
@@ -1460,7 +1471,7 @@ describe("MessageComposer", () => {
       const send = screen.getByRole("button", { name: "Send message" });
       expect(send).toBeDisabled();
       await act(async () => finish.get(last.documentId)!());
-      const token = scenario === "same title" ? "@Notes_2" : "@Brief";
+      const token = sameTitle ? "@Notes_2" : "@Brief";
       const documentReferences = [
         { documentId: notes.documentId, token: "@Notes" },
       ];
@@ -1471,13 +1482,18 @@ describe("MessageComposer", () => {
         body = `${token} ${body}`;
         documentReferences.unshift({ documentId: brief.documentId, token });
       }
+      if (scenario === "same title again") {
+        editor.setSelectionRange(body.length, body.length);
+        pasteLink(notes.documentId);
+        body += " @Notes ";
+      }
       expect(editor).toHaveValue(body);
       expect(onDraftStateChange).toHaveBeenLastCalledWith(
         expect.objectContaining({ body, documentReferences }),
       );
       fireEvent.click(send);
       expect(onSend).toHaveBeenCalledWith(
-        expect.objectContaining({ body, documentReferences }),
+        expect.objectContaining({ body: body.trim(), documentReferences }),
       );
     },
   );
