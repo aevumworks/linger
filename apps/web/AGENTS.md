@@ -647,6 +647,9 @@ computer` group. An absent model is downloadable unless the Computer refuses
   entered text and adjacent labels on their own text tokens.
 - Chat Markdown ends bare URLs at CJK prose punctuation without changing
   explicit links, email autolinks, or code spans.
+- A pasted Document link keeps its own token while sharing is checked.
+  Resolving or denying one link preserves the other Documents in the draft
+  and in the outgoing Message, even when checks finish out of order.
 - The Room and Thread composers keep the last 50 sent messages of up to
   2,000 characters per draft scope in this browser's `localStorage`
   (`room-drafts.ts`); a full quota drops older entries, and local sign-out

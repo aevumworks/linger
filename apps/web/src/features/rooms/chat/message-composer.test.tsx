@@ -1409,6 +1409,79 @@ describe("MessageComposer", () => {
     },
   );
 
+  it.each(["in order", "out of order", "denied", "same title", "removed"])(
+    "keeps pasted Document references independent (%s)",
+    async (scenario) => {
+      const onSend = vi.fn();
+      const onDraftStateChange = vi.fn();
+      const brief = {
+        documentId: scenario === "same title" ? "doc-z" : "doc-a",
+        name: scenario === "same title" ? "Notes" : "Brief",
+        updatedAt: "",
+      };
+      const notes = { documentId: "doc-b", name: "Notes", updatedAt: "" };
+      const finish = new Map<string, () => void>();
+      render(
+        <MessageComposer
+          documentOptionsReady
+          onDraftStateChange={onDraftStateChange}
+          onSend={onSend}
+          resolveDocumentLink={({ documentId }) =>
+            new Promise((resolve, reject) => {
+              finish.set(documentId, () => {
+                if (documentId === notes.documentId) resolve(notes);
+                else if (scenario === "denied")
+                  reject(new Error("Sharing denied"));
+                else resolve(brief);
+              });
+            })
+          }
+        />,
+      );
+      const editor = screen.getByLabelText<HTMLTextAreaElement>("Message Room");
+      const url = (id: string) =>
+        `${window.location.origin}/t/tenant-1/documents/${id}`;
+      for (const { documentId } of [brief, notes]) {
+        fireEvent.paste(editor, {
+          clipboardData: {
+            getData: (type: string) =>
+              type === "text/plain" ? url(documentId) : "",
+          },
+        });
+      }
+      const draft =
+        scenario === "removed"
+          ? editor.value.replace("@Document ", "")
+          : editor.value;
+      fireEvent.change(editor, { target: { value: draft + "Compare these" } });
+      const first = scenario === "in order" ? brief : notes;
+      const last = first === brief ? notes : brief;
+      await act(async () => finish.get(first.documentId)!());
+      const send = screen.getByRole("button", { name: "Send message" });
+      expect(send).toBeDisabled();
+      await act(async () => finish.get(last.documentId)!());
+      const token = scenario === "same title" ? "@Notes_2" : "@Brief";
+      const documentReferences = [
+        { documentId: notes.documentId, token: "@Notes" },
+      ];
+      let body = "@Notes Compare these";
+      if (scenario === "denied") {
+        body = `${url(brief.documentId)} ${body}`;
+      } else if (scenario !== "removed") {
+        body = `${token} ${body}`;
+        documentReferences.unshift({ documentId: brief.documentId, token });
+      }
+      expect(editor).toHaveValue(body);
+      expect(onDraftStateChange).toHaveBeenLastCalledWith(
+        expect.objectContaining({ body, documentReferences }),
+      );
+      fireEvent.click(send);
+      expect(onSend).toHaveBeenCalledWith(
+        expect.objectContaining({ body, documentReferences }),
+      );
+    },
+  );
+
   it("keeps a denied Document URL as text without constructing a segment", async () => {
     const onSend = vi.fn();
     const resolveDocumentLink = vi
