@@ -247,6 +247,9 @@ export function RoomChatComposerSection({
         initialMentions={initialDraft.mentions}
         initialSkillReferences={initialDraft.skillReferences}
         initialValue={initialDraft.body}
+        latestMessage={
+          delivery.outgoing.length ? undefined : state.orderedMessages.at(-1)
+        }
         mentionOptions={mentionOptions}
         onDocumentQueryChange={onDocumentQueryChange}
         onLoadMoreDocuments={onLoadMoreDocuments}
