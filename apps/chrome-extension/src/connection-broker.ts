@@ -291,6 +291,9 @@ export class ConnectionBroker {
           this.#api.tabs.update(tab.id, { active: true }),
           this.#api.windows.update(tab.windowId, { focused: true }),
         ]).catch(() => {});
+        if (session.closed) {
+          throw new Error("Session closed while focusing Chrome");
+        }
       }
       return sessionId;
     } catch (error) {

@@ -296,6 +296,50 @@ function createFakeChrome() {
 }
 
 describe("ConnectionBroker", () => {
+  it("rejects a foreground connection if the relay closes while focusing Chrome", async () => {
+    const fake = createFakeChrome();
+    const listeners = new ChromeListeners();
+    const registry = new TabRegistry(fake.api, listeners);
+    const groups = new TabGroupManager(fake.api, registry, listeners);
+    await Promise.all([registry.ready, groups.ready]);
+
+    const channel = new FakeChannel();
+    const broker = new ConnectionBroker(
+      fake.api,
+      registry,
+      groups,
+      listeners,
+      async () => channel,
+    );
+    const connectTab = await fake.api.tabs.create({
+      url: fake.api.runtime.getURL("connect.html"),
+    });
+    const focus = vi
+      .spyOn(fake.api.windows, "update")
+      .mockImplementationOnce(async (windowId) => {
+        channel.close();
+        return { id: windowId };
+      });
+
+    try {
+      await expect(
+        broker.connectFromTab(
+          connectTab.id!,
+          "ws://127.0.0.1:41055/extension/cold",
+          {
+            grantId: "grant-cold",
+            clientName: "Cold Agent",
+            background: false,
+          },
+        ),
+      ).rejects.toThrow("Session closed while focusing Chrome");
+      expect(focus).toHaveBeenCalledOnce();
+      expect(broker.status()).toEqual([]);
+    } finally {
+      broker.disconnectAll("test cleanup");
+    }
+  });
+
   it("attaches directly in the background without stealing focus and isolates multi-agent tabs", async () => {
     const fake = createFakeChrome();
     const listeners = new ChromeListeners();
