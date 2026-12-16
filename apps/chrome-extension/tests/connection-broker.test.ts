@@ -349,8 +349,17 @@ describe("ConnectionBroker", () => {
 
     const interrupted = new FakeChannel();
     const recovered = new FakeChannel();
-    const open = vi.fn().mockResolvedValueOnce(interrupted).mockResolvedValueOnce(recovered);
-    const broker = new ConnectionBroker(fake.api, registry, groups, listeners, open);
+    const open = vi
+      .fn()
+      .mockResolvedValueOnce(interrupted)
+      .mockResolvedValueOnce(recovered);
+    const broker = new ConnectionBroker(
+      fake.api,
+      registry,
+      groups,
+      listeners,
+      open,
+    );
     let markFocusStarted!: () => void;
     const focusStarted = new Promise<void>((resolve) => {
       markFocusStarted = resolve;
@@ -369,11 +378,17 @@ describe("ConnectionBroker", () => {
         await focusCompletion;
         return { id: windowId };
       });
-    const options = { grantId: "grant-focus", clientName: "Agent", background: false };
+    const options = {
+      grantId: "grant-focus",
+      clientName: "Agent",
+      background: false,
+    };
     const url = "ws://127.0.0.1:41055/extension/focus";
 
     try {
-      const result = broker.connectDirect(url, options).catch((error: unknown) => error);
+      const result = broker
+        .connectDirect(url, options)
+        .catch((error: unknown) => error);
       await focusStarted;
       await new Promise<void>((resolve) => setTimeout(resolve, 0));
       interrupted.close();
@@ -386,7 +401,9 @@ describe("ConnectionBroker", () => {
       expect(error).toEqual(new Error("Session closed while focusing Chrome"));
 
       const replacement = await broker.connectDirect(url, options);
-      expect(broker.status()).toMatchObject([{ id: replacement, grantId: options.grantId }]);
+      expect(broker.status()).toMatchObject([
+        { id: replacement, grantId: options.grantId },
+      ]);
       expect(recovered.closed).toBe(false);
     } finally {
       finishFocus();
