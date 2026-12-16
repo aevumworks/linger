@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { TeamHubActorRef } from "@/features/teamhub/teamhub-types";
 
 import {
+  availableDocumentToken,
   buildDocumentSearchIndex,
   buildDocumentTokenMap,
   buildSkillSearchIndex,
@@ -178,6 +179,16 @@ describe("precomputed document and skill token maps", () => {
         "@image_png_2_2",
       ],
     );
+  });
+
+  it("uses the free base token when the catalog suffix is already in the draft", () => {
+    const first = { documentId: "doc-a", name: "Notes", updatedAt: "" };
+    const second = { documentId: "doc-b", name: "Notes", updatedAt: "" };
+    const options = [first, second];
+    const selected = [{ documentId: first.documentId, token: "@Notes_2" }];
+
+    expect(formatDocumentToken(second, options)).toBe("@Notes_2");
+    expect(availableDocumentToken(second, options, selected)).toBe("@Notes");
   });
 
   it("disambiguates skill tokens per Agent without cross-Agent collisions", () => {
