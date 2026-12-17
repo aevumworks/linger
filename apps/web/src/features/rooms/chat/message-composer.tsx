@@ -439,9 +439,11 @@ function useMessageComposer(
     !selectedContextMessages.length
       ? mentionOptions.find((actor) => actor.id === latestMessage.author.id)
       : undefined;
+  const lastAgentPrefix = lastAgent ? `${formatMentionToken(lastAgent)} ` : "";
   // The same token could already refer to a Document or a Human.
   const suggestedAgent =
     lastAgent &&
+    body.length + lastAgentPrefix.length <= TEAMHUB_MESSAGE_MAX_LENGTH &&
     !teamHubMentionTokenAliases(lastAgent).some((token) => body.includes(token))
       ? lastAgent
       : undefined;
@@ -509,7 +511,7 @@ function useMessageComposer(
     mentionLastAgent() {
       if (!suggestedAgent) return;
       // A selection in the editor is still part of the answer.
-      const next = `${formatMentionToken(suggestedAgent)} ${body}`;
+      const next = lastAgentPrefix + body;
       draft.selectedMentionsRef.current = [
         ...currentReferences.selectedMentions,
         suggestedAgent,

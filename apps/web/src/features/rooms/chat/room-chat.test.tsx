@@ -28,6 +28,7 @@ import {
   tenantAgentsQueryOptions,
 } from "../room-queries";
 import { RoomChat } from "./room-chat";
+import { TEAMHUB_MESSAGE_MAX_LENGTH } from "./use-composer-draft";
 import { roomMessageSender } from "./room-message-sender";
 import { browserRoomMessageOutbox } from "./room-message-outbox";
 import { resolveRoomMessagePresentations } from "./room-message-presentations";
@@ -149,6 +150,42 @@ describe("Room Chat", () => {
     expect(
       screen.queryByRole("button", { name: "Mention @Lev8 GTM" }),
     ).not.toBeInTheDocument();
+  });
+
+  it("offers the latest Agent mention only when the entire prefix fits", async () => {
+    const runtime = createTestTeamHubRuntime();
+    const roomId = "room-gtm-launch";
+    const members = runtime.seed.membersByRoom;
+    const otherAgent = members
+      .get("room-all")!
+      .find((member) => member.actor.id === "actor-codex")!;
+    members.get(roomId)!.push({ ...otherAgent, room_id: roomId });
+    await renderRoomChat(
+      runtime,
+      await loadedRoomChatQueryClient(runtime),
+      `/t/tenant-northstar/rooms/${roomId}/chat`,
+    );
+    const editor =
+      await screen.findByLabelText<HTMLTextAreaElement>("Message Room");
+    const shortcut = { name: "Mention @Lev8 GTM" };
+    const prefix = "@Lev8 GTM ";
+    const fitting =
+      "a".repeat(TEAMHUB_MESSAGE_MAX_LENGTH - prefix.length - 2) + "😀";
+
+    fireEvent.change(editor, { target: { value: fitting } });
+    expect(await screen.findByRole("button", shortcut)).toBeVisible();
+
+    fireEvent.change(editor, { target: { value: fitting + "a" } });
+    expect(screen.queryByRole("button", shortcut)).not.toBeInTheDocument();
+    expect(editor).toHaveValue(fitting + "a");
+    expect(screen.getByRole("button", { name: "Send message" })).toBeEnabled();
+
+    fireEvent.change(editor, { target: { value: fitting } });
+    fireEvent.click(await screen.findByRole("button", shortcut));
+    expect(editor).toHaveValue(prefix + fitting);
+    expect(editor.value.length).toBe(TEAMHUB_MESSAGE_MAX_LENGTH);
+    expect(screen.getByRole("button", { name: "Send message" })).toBeEnabled();
+    expect(runtime.seed.messagesByRoom.get(roomId)).toHaveLength(1);
   });
 
   it.each(["receipt", "runtime"] as const)(
