@@ -151,6 +151,49 @@ describe("Room Chat", () => {
     ).not.toBeInTheDocument();
   });
 
+  it.each(["receipt", "runtime"] as const)(
+    "offers to mention the last visible Agent after a hidden %s",
+    async (hiddenKind) => {
+      const runtime = createTestTeamHubRuntime();
+      const roomId = "room-gtm-launch";
+      const members = runtime.seed.membersByRoom;
+      const codex = members
+        .get("room-all")!
+        .find((member) => member.actor.id === "actor-codex")!;
+      members.get(roomId)!.push({ ...codex, room_id: roomId });
+      const messages = runtime.seed.messagesByRoom.get(roomId)!;
+      const hidden = {
+        ...message("hidden-latest", "Hidden test event"),
+        room_id: roomId,
+        created_at: "2099-01-01T00:00:00Z",
+      };
+      messages.push(
+        hiddenKind === "receipt"
+          ? {
+              ...hidden,
+              author: members.get(roomId)![1]!.actor,
+              card_context_message_id: messages[0]!.id,
+            }
+          : { ...hidden, author: codex.actor, message_kind: "agent_runtime" },
+      );
+
+      await renderRoomChat(
+        runtime,
+        await loadedRoomChatQueryClient(runtime),
+        `/t/tenant-northstar/rooms/${roomId}/chat`,
+      );
+      const editor = await screen.findByLabelText("Message Room");
+      fireEvent.change(editor, { target: { value: "The short one, please." } });
+
+      expect(
+        await screen.findByRole("button", { name: "Mention @Lev8 GTM" }),
+      ).toBeVisible();
+      expect(
+        screen.queryByRole("button", { name: "Mention @Codex" }),
+      ).not.toBeInTheDocument();
+    },
+  );
+
   it("does not warn in a collaboration Room with an Another Me member", async () => {
     const runtime = createTestTeamHubRuntime();
     await renderRoomChat(runtime, await loadedRoomChatQueryClient(runtime));
