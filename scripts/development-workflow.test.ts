@@ -893,11 +893,47 @@ describe("development health checks", () => {
     { PORT: "65536" },
     { TEAMHUB_BASE_URL: "file:///tmp" },
     { TEAMHUB_NODE_SERVICES_URL: "http://127.0.0.1:0" },
+    { TEAMHUB_BASE_URL: "http://127.0.0.1:8080/?" },
+    { TEAMHUB_BASE_URL: "http://127.0.0.1:8080/#" },
   ])("refuses invalid config %o before probing", async (invalid) => {
     const fetcher = vi.fn<typeof fetch>();
     await expect(
       checkDevelopmentServices({ ...env, ...invalid }, { fetcher }),
     ).rejects.toThrow(Object.keys(invalid)[0]);
     expect(fetcher).not.toHaveBeenCalled();
+  });
+
+  it("preserves percent-encoded delimiters in service paths", () => {
+    expect(
+      developmentCheckUrls({
+        TEAMHUB_BASE_URL: "http://127.0.0.1:8080/api%3F%23/",
+      })[1],
+    ).toBe("http://127.0.0.1:8080/api%3F%23/healthz");
+  });
+
+  it("loads an explicit local environment file in the CLI", async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), "linger-dev-check-"));
+    try {
+      const file = path.join(dir, "local.env");
+      await writeFile(file, "PORT=0\n");
+      const run = (localFile: string) =>
+        execFileAsync(process.execPath, ["scripts/dev-check.mjs"], {
+          cwd: repositoryRoot,
+          env: { LOCAL_ENV_FILE: localFile },
+          timeout: 5_000,
+        });
+      await expect(run(file)).rejects.toMatchObject({
+        code: 1,
+        stderr: expect.stringContaining(
+          "PORT must be an integer between 1 and 65535.",
+        ),
+      });
+      await expect(run(path.join(dir, "missing.env"))).rejects.toMatchObject({
+        code: 1,
+        stderr: expect.stringContaining("Missing local environment file:"),
+      });
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 });
