@@ -21,9 +21,10 @@ const voiceLiveHandedOffNext = "You passed the request to the Room and they are 
 
 func (s *Service) handOffVoiceLiveRoom(ctx context.Context, session voicelive.Session, request teamhubinternal.VoiceLiveToolCall) (string, error) {
 	var args struct {
-		RoomID      string `json:"room_id"`
-		Instruction string `json:"instruction"`
-		HandoffID   string `json:"handoff_id"`
+		RoomID         string `json:"room_id"`
+		Instruction    string `json:"instruction"`
+		HandoffID      string `json:"handoff_id"`
+		ReportProgress bool   `json:"report_progress"`
 	}
 	if voicelive.DecodeArguments(request.Arguments, &args) != nil || strings.TrimSpace(args.Instruction) == "" || args.RoomID == "" || utf8.RuneCountInString(args.Instruction) > agentroomhandoff.MaxInstructionRunes {
 		return "", voicelive.ErrInvalid
@@ -48,7 +49,7 @@ func (s *Service) handOffVoiceLiveRoom(ctx context.Context, session voicelive.Se
 		return "", err
 	}
 	digest := sha256.Sum256([]byte(session.ID + "\x00" + request.TurnId + "\x00" + room.ID + "\x00" + strings.TrimSpace(args.Instruction) + "\x00" + args.HandoffID))
-	result, err := agentroomhandoff.HandOffLive(ctx, s.pool, session.ID, agentroomhandoff.Input{InvocationID: "agent-invocation-sha256:" + hex.EncodeToString(digest[:]), RoomID: room.ID, Instruction: args.Instruction, HandoffID: args.HandoffID})
+	result, err := agentroomhandoff.HandOffLive(ctx, s.pool, session.ID, agentroomhandoff.Input{InvocationID: "agent-invocation-sha256:" + hex.EncodeToString(digest[:]), RoomID: room.ID, Instruction: args.Instruction, HandoffID: args.HandoffID, ReportProgress: args.ReportProgress && args.HandoffID == ""})
 	switch {
 	case errors.Is(err, agentroomhandoff.ErrInvalid):
 		return "", voicelive.ErrInvalid
