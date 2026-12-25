@@ -4713,17 +4713,15 @@ describe("LiveVoiceWorker background work", () => {
       expect(test.session().tell.mock.calls[0]![0]).toContain(
         report.message_id,
       );
-      test
-        .session()
-        .emit(
-          {
-            type: "text_delta",
-            text: "I verified the first two inputs.",
-            update: true,
-          },
-          { type: "audio_started", update: true },
-          { type: "audio_delta", pcm: pcm(960) },
-        );
+      test.session().emit(
+        {
+          type: "text_delta",
+          text: "I verified the first two inputs.",
+          update: true,
+        },
+        { type: "audio_started", update: true },
+        { type: "audio_delta", pcm: pcm(960) },
+      );
       await vi.waitFor(() =>
         expect(test.ofType("speech_started")).toHaveLength(1),
       );
