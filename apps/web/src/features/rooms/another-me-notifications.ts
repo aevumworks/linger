@@ -57,14 +57,19 @@ export function useAnotherMeNotifications({
   agentActorId: string | undefined;
   open: (roomId: string) => void;
 }) {
-  // undefined until the first reading; null when the Chat had no Message yet.
-  const seen = useRef<string | null | undefined>(undefined);
+  // Missing room data is not an empty Chat. Scope the last real reading
+  // to its room; null means the Chat was present without a Message.
+  const seen = useRef<{ roomId: string; messageId: string | null } | undefined>(
+    undefined,
+  );
   const room = roomId ? rooms?.find((item) => item.id === roomId) : undefined;
 
   useEffect(() => {
-    if (!rooms || !roomId) return;
-    const notice = anotherMeNotice(room, agentActorId, seen.current);
-    seen.current = room?.latest_message?.id ?? null;
+    if (!room || !roomId) return;
+    const previous =
+      seen.current?.roomId === roomId ? seen.current.messageId : undefined;
+    const notice = anotherMeNotice(room, agentActorId, previous);
+    seen.current = { roomId, messageId: room.latest_message?.id ?? null };
     if (
       !notice ||
       typeof Notification === "undefined" ||

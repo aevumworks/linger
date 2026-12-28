@@ -111,6 +111,85 @@ describe("useAnotherMeNotifications", () => {
     );
   });
 
+  it("waits for the target room before recording its first reading", () => {
+    const open = vi.fn();
+    const hook = renderHookWith([], open);
+    const alreadyRead = {
+      ...room("msg_1"),
+      read_through_room_seq: 2,
+      unread_message_count: 0,
+    };
+
+    hook.rerender({ rooms: [alreadyRead] });
+    expect(FakeNotification.instances).toHaveLength(0);
+
+    hook.rerender({ rooms: [room("msg_2")] });
+    expect(FakeNotification.instances.map((n) => n.options.tag)).toEqual([
+      "msg_2",
+    ]);
+  });
+
+  it("keeps the last reading when the room temporarily disappears", () => {
+    const hook = renderHookWith([room("msg_1")], vi.fn());
+    hook.rerender({ rooms: [room("msg_2")] });
+    hook.rerender({ rooms: [] });
+    hook.rerender({ rooms: [room("msg_2")] });
+
+    expect(FakeNotification.instances.map((n) => n.options.tag)).toEqual([
+      "msg_2",
+    ]);
+  });
+
+  it("still notifies after a temporary omission if a different message arrives", () => {
+    const hook = renderHookWith([room("msg_1")], vi.fn());
+    hook.rerender({ rooms: [room("msg_2")] });
+    hook.rerender({ rooms: [] });
+    hook.rerender({ rooms: [room("msg_3")] });
+
+    expect(FakeNotification.instances.map((n) => n.options.tag)).toEqual([
+      "msg_2",
+      "msg_3",
+    ]);
+  });
+
+  it("counts a present room with no message as an empty first reading", () => {
+    const empty = { ...room("msg_1"), latest_message: undefined };
+    const hook = renderHookWith([empty], vi.fn());
+    expect(FakeNotification.instances).toHaveLength(0);
+
+    hook.rerender({ rooms: [room("msg_2")] });
+    expect(FakeNotification.instances.map((n) => n.options.tag)).toEqual([
+      "msg_2",
+    ]);
+  });
+
+  it("records the first message of a changed target room silently", () => {
+    const open = vi.fn();
+    const hook = renderHook(
+      ({ targetRoomId, rooms }) =>
+        useAnotherMeNotifications({
+          rooms,
+          roomId: targetRoomId,
+          agentActorId: agent.id,
+          open,
+        }),
+      { initialProps: { targetRoomId: "room_1", rooms: [room("msg_1")] } },
+    );
+    hook.rerender({
+      targetRoomId: "room_2",
+      rooms: [{ ...room("msg_2"), id: "room_2" }],
+    });
+    expect(FakeNotification.instances).toHaveLength(0);
+
+    hook.rerender({
+      targetRoomId: "room_2",
+      rooms: [{ ...room("msg_3"), id: "room_2" }],
+    });
+    expect(FakeNotification.instances.map((n) => n.options.tag)).toEqual([
+      "msg_3",
+    ]);
+  });
+
   it("keeps the message id as Notification tag in plain browsers", () => {
     const open = vi.fn();
     const hook = renderHookWith([room("msg_1")], open);
