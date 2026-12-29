@@ -2504,6 +2504,35 @@ describe("WindowManagerModule macOS microphone permissions", () => {
     await host.stop("quit");
   });
 
+  it("does not authorize audio when the macOS microphone state is unknown", async () => {
+    let status = "unknown";
+    const ask = vi.fn(async () => true);
+    const { host, logs } = setup(
+      { serverUrl: "http://127.0.0.1:3000" },
+      { microphoneAccess: { getStatus: () => status, ask } },
+    );
+    await host.start();
+    const { request, check } = handlers();
+    for (const unavailable of ["unknown", "unrecognized"]) {
+      status = unavailable;
+      expect(
+        check(null, "media", "http://127.0.0.1:3000", { mediaType: "audio" }),
+      ).toBe(false);
+      const done = vi.fn();
+      request(null, "media", done, {
+        requestingUrl: "http://127.0.0.1:3000/",
+        mediaTypes: ["audio"],
+      });
+      await flush();
+      expect(done).toHaveBeenCalledExactlyOnceWith(false);
+    }
+    expect(ask).not.toHaveBeenCalled();
+    expect(
+      logs.filter((l) => l.event === "window.microphone_permission_denied"),
+    ).toHaveLength(2);
+    await host.stop("quit");
+  });
+
   it("prompts macOS once for concurrent audio requests when status is not-determined", async () => {
     let resolvePrompt!: (granted: boolean) => void;
     const ask = vi.fn(

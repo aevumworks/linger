@@ -1506,36 +1506,33 @@ export class WindowManagerModule implements Module {
       return false;
     }
     if (status === "granted") return true;
-    if (status === "denied" || status === "restricted") {
+    if (status !== "not-determined") {
       this.#ctx?.log.warn("window.microphone_permission_denied", { status });
       return false;
     }
-    if (status === "not-determined") {
-      // Share one in-flight OS prompt so concurrent getUserMedia calls wait on
-      // the same dialog instead of queuing duplicate TCC requests.
-      if (!this.#microphonePrompt) {
-        const request = Promise.resolve()
-          .then(() => access.ask())
-          .catch((error: unknown) => {
-            this.#ctx?.log.warn("window.microphone_permission_prompt_failed", {
-              error: error instanceof Error ? error.message : String(error),
-            });
-            return false;
-          })
-          .finally(() => {
-            if (this.#microphonePrompt === request)
-              this.#microphonePrompt = undefined;
+    // Share one in-flight OS prompt so concurrent getUserMedia calls wait on
+    // the same dialog instead of queuing duplicate TCC requests.
+    if (!this.#microphonePrompt) {
+      const request = Promise.resolve()
+        .then(() => access.ask())
+        .catch((error: unknown) => {
+          this.#ctx?.log.warn("window.microphone_permission_prompt_failed", {
+            error: error instanceof Error ? error.message : String(error),
           });
-        this.#microphonePrompt = request;
-      }
-      const granted = await this.#microphonePrompt;
-      if (!granted)
-        this.#ctx?.log.warn("window.microphone_permission_denied", {
-          status: "not-determined",
+          return false;
+        })
+        .finally(() => {
+          if (this.#microphonePrompt === request)
+            this.#microphonePrompt = undefined;
         });
-      return granted;
+      this.#microphonePrompt = request;
     }
-    return true;
+    const granted = await this.#microphonePrompt;
+    if (!granted)
+      this.#ctx?.log.warn("window.microphone_permission_denied", {
+        status: "not-determined",
+      });
+    return granted;
   }
 
   #secureSession(): void {
